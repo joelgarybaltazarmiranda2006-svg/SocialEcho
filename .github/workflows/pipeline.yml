@@ -5,21 +5,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Estas variables las lee docker-compose.yml. Los secretos se crean en
-# GitHub > Settings > Secrets and variables > Actions.
-env:
-  SECRET: ${{ secrets.SECRET }}
-  REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
-  CRYPTO_KEY: ${{ secrets.CRYPTO_KEY }}
-  EMAIL: ${{ secrets.EMAIL }}
-  PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-  EMAIL_SERVICE: ${{ vars.EMAIL_SERVICE }}
-  PERSPECTIVE_API_KEY: ${{ secrets.PERSPECTIVE_API_KEY }}
-  TEXTRAZOR_API_KEY: ${{ secrets.TEXTRAZOR_API_KEY }}
-  INTERFACE_API_KEY: ${{ secrets.INTERFACE_API_KEY }}
-  CLIENT_URL: ${{ vars.CLIENT_URL }}
-  REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL }}
-
 jobs:
   test:
     runs-on: self-hosted

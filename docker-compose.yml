@@ -25,10 +25,10 @@ services:
       MONGODB_URI: mongodb://mongo:27017/${MONGO_DB:-db_socialecho}
       # URL pública del frontend, la que escribes en el navegador (se usa en los enlaces de los correos)
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
-      # Obligatorios: sin ellos jwt/crypto fallan en ejecución, así que Compose se detiene si faltan
-      SECRET: ${SECRET:?Define SECRET en .env o en los secrets de GitHub}
-      REFRESH_SECRET: ${REFRESH_SECRET:?Define REFRESH_SECRET en .env o en los secrets de GitHub}
-      CRYPTO_KEY: ${CRYPTO_KEY:?Define CRYPTO_KEY en .env o en los secrets de GitHub}
+      # Valores por defecto para laboratorio; se pueden cambiar con variables de entorno o un archivo .env
+      SECRET: ${SECRET:-secret-de-laboratorio-cambiar}
+      REFRESH_SECRET: ${REFRESH_SECRET:-refresh-de-laboratorio-cambiar}
+      CRYPTO_KEY: ${CRYPTO_KEY:-clave-de-laboratorio-cambiar}
       # Opcionales (el README indica que la app funciona sin ellos, sin esas funciones)
       EMAIL: ${EMAIL:-}
       PASSWORD: ${PASSWORD:-}
