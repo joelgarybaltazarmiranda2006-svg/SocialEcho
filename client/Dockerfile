@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+RUN npm pkg set proxy=http://backend:4000
 
 ARG REACT_APP_API_URL=http://localhost:4000
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
