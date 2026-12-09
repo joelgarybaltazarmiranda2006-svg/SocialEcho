@@ -1,0 +1,87 @@
+name: socialecho
+
+services:
+  mongo:
+    image: mongo:6.0
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db          # los datos sobreviven a reinicios y a "docker compose down"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      # Dentro de Docker la BD se alcanza por el nombre del servicio (mongo), nunca por localhost
+      MONGODB_URI: mongodb://mongo:27017/${MONGO_DB:-db_socialecho}
+      # URL pública del frontend, la que escribes en el navegador (se usa en los enlaces de los correos)
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+      # Obligatorios: sin ellos jwt/crypto fallan en ejecución, así que Compose se detiene si faltan
+      SECRET: ${SECRET:?Define SECRET en .env o en los secrets de GitHub}
+      REFRESH_SECRET: ${REFRESH_SECRET:?Define REFRESH_SECRET en .env o en los secrets de GitHub}
+      CRYPTO_KEY: ${CRYPTO_KEY:?Define CRYPTO_KEY en .env o en los secrets de GitHub}
+      # Opcionales (el README indica que la app funciona sin ellos, sin esas funciones)
+      EMAIL: ${EMAIL:-}
+      PASSWORD: ${PASSWORD:-}
+      EMAIL_SERVICE: ${EMAIL_SERVICE:-}
+      PERSPECTIVE_API_KEY: ${PERSPECTIVE_API_KEY:-}
+      TEXTRAZOR_API_KEY: ${TEXTRAZOR_API_KEY:-}
+      INTERFACE_API_KEY: ${INTERFACE_API_KEY:-}
+      PERSPECTIVE_API_DISCOVERY_URL: https://commentanalyzer.googleapis.com/$$discovery/rest?version=v1alpha1
+      TEXTRAZOR_API_URL: https://api.textrazor.com/
+      INTERFACE_API_URL: https://api-inference.huggingface.co/models/facebook/bart-large-mnli
+      # Solo se usa si activas el perfil "classifier" y lo eliges en el panel de admin
+      CLASSIFIER_API_URL: http://classifier:5000/classify
+    ports:
+      - "4000:4000"
+    volumes:
+      - uploads:/app/assets          # avatares y archivos subidos por los usuarios
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/server-status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./client
+      args:
+        # URL del backend vista desde el NAVEGADOR. Si abres la app desde otra máquina, usa la IP del servidor.
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:4000}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"                    # puerto 3000 del servidor -> puerto 80 del contenedor
+    healthcheck:
+      # El servidor de desarrollo tarda en compilar: por eso el start_period largo
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  # Opcional y pesado (PyTorch + modelo de ~1.6 GB). No se levanta por defecto:
+  #   docker compose --profile classifier up -d
+  classifier:
+    profiles: ["classifier"]
+    build: ./classifier_server
+    restart: unless-stopped
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+
+volumes:
+  mongo_data:
+  uploads:
+  hf_cache:

@@ -1,0 +1,79 @@
+name: CI/CD SocialEcho
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Estas variables las lee docker-compose.yml. Los secretos se crean en
+# GitHub > Settings > Secrets and variables > Actions.
+env:
+  SECRET: ${{ secrets.SECRET }}
+  REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
+  CRYPTO_KEY: ${{ secrets.CRYPTO_KEY }}
+  EMAIL: ${{ secrets.EMAIL }}
+  PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+  EMAIL_SERVICE: ${{ vars.EMAIL_SERVICE }}
+  PERSPECTIVE_API_KEY: ${{ secrets.PERSPECTIVE_API_KEY }}
+  TEXTRAZOR_API_KEY: ${{ secrets.TEXTRAZOR_API_KEY }}
+  INTERFACE_API_KEY: ${{ secrets.INTERFACE_API_KEY }}
+  CLIENT_URL: ${{ vars.CLIENT_URL }}
+  REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL }}
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Backend - instalar dependencias y revisar sintaxis (contenedor efimero)
+        run: |
+          mkdir -p "$HOME/.npm-ci"
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e npm_config_cache=/tmp/npm-cache \
+            -v "$PWD/server":/app \
+            -v "$HOME/.npm-ci":/tmp/npm-cache \
+            -w /app \
+            node:20-bookworm \
+            sh -c 'npm ci && find . -name node_modules -prune -o -name "*.js" -print | xargs -n1 node --check'
+
+      - name: Frontend - instalar dependencias y ejecutar tests (contenedor efimero)
+        run: |
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e CI=true \
+            -e npm_config_cache=/tmp/npm-cache \
+            -v "$PWD/client":/app \
+            -v "$HOME/.npm-ci":/tmp/npm-cache \
+            -w /app \
+            node:20-alpine \
+            sh -c 'npm ci && npm test -- --watchAll=false --passWithNoTests'
+
+  build:
+    needs: test
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir imagenes Docker
+        run: docker compose build
+
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Desplegar contenedores
+        run: |
+          docker compose down
+          docker compose up -d --wait
+          docker compose ps
+
+      - name: Verificar que responde
+        run: |
+          curl -fsS http://localhost:4000/server-status
+          curl -fsS -o /dev/null http://localhost:3000/
